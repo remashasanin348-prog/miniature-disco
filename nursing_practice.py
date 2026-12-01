@@ -1,8 +1,10 @@
 """Interactive quiz for evaluating basic nursing skills knowledge."""
 
+
 SKILLS = {
     "1": {
         "name": "Hand Hygiene",
+        "feedback": "Review the complete sequence: wet, apply soap, rub for 20 seconds, rinse, and dry.",
         "questions": [
             {
                 "prompt": "What should you do first?",
@@ -16,12 +18,7 @@ SKILLS = {
             },
             {
                 "prompt": "After wetting your hands, what comes next?",
-                "options": [
-                    "Rinse immediately",
-                    "Apply soap",
-                    "Dry your hands",
-                    "Touch the faucet",
-                ],
+                "options": ["Rinse immediately", "Apply soap", "Dry your hands", "Touch the faucet"],
                 "answer": 1,
             },
             {
@@ -53,6 +50,7 @@ SKILLS = {
     },
     "2": {
         "name": "Measuring Blood Pressure",
+        "feedback": "Review patient positioning, cuff placement, a quiet measurement environment, and reporting procedures.",
         "questions": [
             {
                 "prompt": "What should the patient do before a blood pressure measurement?",
@@ -110,57 +108,105 @@ SKILLS = {
 
 
 def display_menu():
-    """Display available nursing skills and the exit option."""
-    print("\nSelect a skill to evaluate:")
-    for key, skill in SKILLS.items():
-        print(f"{key}. {skill['name']}")
+    """Display the skill choices and exit option."""
+    print("\nNursing Skills Evaluation")
+    print("-------------------------")
+    for choice, skill in SKILLS.items():
+        print(f"{choice}. {skill['name']}")
     print("Q. Quit")
 
 
-def ask_question(question, number, total):
-    """Ask one multiple-choice question and return whether it was correct."""
-    print(f"\nQuestion {number} of {total}: {question['prompt']}")
-    for index, option in enumerate(question["options"]):
-        print(f"  {chr(65 + index)}. {option}")
+def get_menu_choice():
+    """Prompt until the user enters a valid menu choice."""
+    valid_choices = set(SKILLS) | {"Q"}
 
-    valid_answers = {chr(65 + index) for index in range(len(question["options"]))}
     while True:
-        response = input("Your answer (A-D): ").strip().upper()
-        if response in valid_answers:
-            break
-        print("Please enter one of the listed letters.")
+        choice = input("Enter your choice (1, 2, or Q): ").strip().upper()
+        if choice in valid_choices:
+            return choice
+        print("Invalid choice. Please enter 1, 2, or Q.")
 
-    selected_index = ord(response) - ord("A")
+
+def get_answer(option_count):
+    """Prompt until the user enters a valid multiple-choice letter."""
+    valid_answers = {chr(ord("A") + index) for index in range(option_count)}
+
+    while True:
+        answer = input("Your answer: ").strip().upper()
+        if answer in valid_answers:
+            return ord(answer) - ord("A")
+        choices = ", ".join(sorted(valid_answers))
+        print(f"Invalid answer. Please enter one of: {choices}.")
+
+
+def ask_question(question, question_number, question_total):
+    """Ask one question and return True if it is answered correctly."""
+    print(f"\nQuestion {question_number} of {question_total}: {question['prompt']}")
+
+    for index, option in enumerate(question["options"]):
+        letter = chr(ord("A") + index)
+        print(f"  {letter}. {option}")
+
+    selected_index = get_answer(len(question["options"]))
+
     if selected_index == question["answer"]:
         print("Correct!")
         return True
 
-    correct_option = question["options"][question["answer"]]
-    print(f"Not quite. The correct answer is {chr(65 + question['answer'])}: {correct_option}.")
+    correct_letter = chr(ord("A") + question["answer"])
+    correct_answer = question["options"][question["answer"]]
+    print(f"Incorrect. The correct answer is {correct_letter}: {correct_answer}")
     return False
 
 
-def evaluate_skill(skill):
-    """Run the selected skill quiz and provide score-based feedback."""
-    print(f"\n--- {skill['name']} Skills Evaluation ---")
-    score = 0
-    total = len(skill["questions"])
-
-    for number, question in enumerate(skill["questions"], start=1):
-        if ask_question(question, number, total):
-            score += 1
-
-    percentage = score / total * 100
-    print(f"\nYour score: {score}/{total} ({percentage:.0f}%).")
+def get_performance_feedback(score, total, skill_name, missed_topics):
+    """Return feedback based on the user's score and missed questions."""
+    percentage = round((score / total) * 100)
 
     if percentage == 100:
-        print("Excellent work! You answered every question correctly.")
+        level = "Excellent work!"
+        guidance = f"You demonstrated excellent knowledge of {skill_name}."
+    elif percentage >= 80:
+        level = "Very good!"
+        guidance = "Review the missed topic and you will be ready to practice confidently."
     elif percentage >= 60:
-        print("Good effort. Review any missed steps to strengthen your knowledge.")
+        level = "Good effort."
+        guidance = "Practice the missed step and review the skill sequence again."
     else:
-        print("Keep practicing. Review the skill steps and try again.")
+        level = "Keep practicing."
+        guidance = "Review the entire skill sequence before trying the evaluation again."
 
-    print("This quiz is for learning and does not replace clinical training or local protocols.")
+    print(f"\nScore: {score}/{total} ({percentage}%)")
+    print(level)
+    print(guidance)
+
+    if missed_topics:
+        print("Areas to review:")
+        for topic in missed_topics:
+            print(f"- {topic}")
+
+
+def evaluate_skill(skill):
+    """Evaluate a selected nursing skill and print detailed feedback."""
+    print(f"\n--- {skill['name']} Skills Evaluation ---")
+
+    score = 0
+    missed_topics = []
+    questions = skill["questions"]
+
+    for number, question in enumerate(questions, start=1):
+        if ask_question(question, number, len(questions)):
+            score += 1
+        else:
+            missed_topics.append(question["prompt"])
+
+    get_performance_feedback(score, len(questions), skill["name"], missed_topics)
+
+    if missed_topics:
+        print("Skill reminder:")
+        print(skill["feedback"])
+
+    print("This quiz supports learning and does not replace clinical training or local protocols.")
 
 
 def main():
@@ -169,15 +215,13 @@ def main():
 
     while True:
         display_menu()
-        choice = input("Enter your choice: ").strip().upper()
+        choice = get_menu_choice()
 
         if choice == "Q":
             print("Thank you for practicing. Goodbye!")
             break
-        elif choice in SKILLS:
-            evaluate_skill(SKILLS[choice])
-        else:
-            print("Invalid choice. Please select 1, 2, or Q.")
+
+        evaluate_skill(SKILLS[choice])
 
 
 if __name__ == "__main__":
